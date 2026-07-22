@@ -17,7 +17,9 @@ struct ActivitySettingsView: View {
                     HStack(alignment: .center, spacing: 18) {
                         SettingsControlLabel(
                             symbol: "bolt.horizontal.circle.fill",
-                            title: "Mirror Codex activity"
+                            title: "Mirror Codex activity",
+                            detail:
+                                "Processes raw session bytes locally and extracts lifecycle fields only. Prompt and response fields are not stored or logged."
                         )
                         Spacer(minLength: 12)
                         Toggle("Mirror Codex activity", isOn: liveSyncBinding)
@@ -48,7 +50,7 @@ struct ActivitySettingsView: View {
                         SettingsControlLabel(
                             symbol: "bell.and.waves.left.and.right.fill",
                             title: "Dock notifications",
-                            detail: "Hidden while Codex is open."
+                            detail: "Hidden while Codex is in front."
                         )
                         Spacer()
                         dockFeatureBadge
@@ -93,8 +95,8 @@ struct ActivitySettingsView: View {
             SettingsStatusBadge(title: "Activity off", symbol: "waveform.slash", tint: .gray)
         } else if model.enhancedDockStatus == .locating {
             SettingsStatusBadge(title: "Finding Dock", symbol: "arrow.clockwise", tint: .orange)
-        } else if !model.enhancedHoverAuthorized {
-            SettingsStatusBadge(title: "Setup needed", symbol: "lock.fill", tint: .orange)
+        } else if model.enhancedDockStatus == .needsPermission {
+            SettingsStatusBadge(title: "Needs access", symbol: "lock.fill", tint: .orange)
         } else {
             SettingsStatusBadge(title: "Off", symbol: "bell.slash.fill", tint: .gray)
         }
@@ -104,11 +106,14 @@ struct ActivitySettingsView: View {
         if !model.liveSyncEnabled {
             return "Turn on Codex activity first."
         }
-        if !model.enhancedHoverAuthorized {
-            return "Enable enhanced Dock first."
+        if model.enhancedDockStatus == .needsPermission {
+            return "Grant Accessibility access first."
         }
-        if model.enhancedDockStatus != .connected {
-            return "Enhanced Dock is off."
+        if model.enhancedDockStatus == .locating {
+            return "Keep Codex Dock Pet in the Dock."
+        }
+        if model.enhancedDockStatus == .off {
+            return "Turn on enhanced Dock first."
         }
         if !model.dockNotificationsEnabled {
             return "Dock notifications are off."

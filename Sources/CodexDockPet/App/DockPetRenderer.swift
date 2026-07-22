@@ -60,8 +60,9 @@ final class DockPetRenderer: NSView {
     func setPet(_ package: PetPackage?) {
         self.package = package
         if let package,
-           let data = package.loadSpritesheetData(),
-           let image = NSImage(data: data) {
+            let data = package.loadSpritesheetData(),
+            let image = NSImage(data: data)
+        {
             image.size = NSSize(width: package.pixelWidth, height: package.pixelHeight)
             spritesheet = image
             if let source = CGImageSourceCreateWithData(data as CFData, nil) {
@@ -132,40 +133,48 @@ final class DockPetRenderer: NSView {
         let key = "\(row):\(column)"
         if let cached = outlinedFrames[key] { return cached }
         guard let atlas = spritesheetCGImage,
-              let frame = atlas.cropping(to: CGRect(
-                x: column * PetAtlas.cellWidth,
-                y: row * PetAtlas.cellHeight,
-                width: PetAtlas.cellWidth,
-                height: PetAtlas.cellHeight
-              ))
+            let frame = atlas.cropping(
+                to: CGRect(
+                    x: column * PetAtlas.cellWidth,
+                    y: row * PetAtlas.cellHeight,
+                    width: PetAtlas.cellWidth,
+                    height: PetAtlas.cellHeight
+                ))
         else { return nil }
 
         let input = CIImage(cgImage: frame)
-        let alphaAsWhite = input.applyingFilter("CIColorMatrix", parameters: [
-            "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-            "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-            "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
-        ])
-        let expanded = alphaAsWhite
+        let alphaAsWhite = input.applyingFilter(
+            "CIColorMatrix",
+            parameters: [
+                "inputRVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputGVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputBVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+                "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+            ])
+        let expanded =
+            alphaAsWhite
             .clampedToExtent()
             .applyingFilter("CIMorphologyMaximum", parameters: ["inputRadius": 5.0])
             .cropped(to: input.extent)
         let result = input.composited(over: expanded)
         guard let output = imageContext.createCGImage(result, from: input.extent) else { return nil }
-        let image = NSImage(cgImage: output, size: NSSize(
-            width: PetAtlas.cellWidth,
-            height: PetAtlas.cellHeight
-        ))
+        let image = NSImage(
+            cgImage: output,
+            size: NSSize(
+                width: PetAtlas.cellWidth,
+                height: PetAtlas.cellHeight
+            ))
         outlinedFrames[key] = image
         return image
     }
 
     private func drawFallbackSymbol() {
-        guard let symbol = NSImage(
-            systemSymbolName: "pawprint.fill",
-            accessibilityDescription: "Codex Dock Pet"
-        ) else { return }
+        guard
+            let symbol = NSImage(
+                systemSymbolName: "pawprint.fill",
+                accessibilityDescription: "Codex Dock Pet"
+            )
+        else { return }
         let side = min(bounds.width, bounds.height) * 0.58
         symbol.draw(
             in: NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side),

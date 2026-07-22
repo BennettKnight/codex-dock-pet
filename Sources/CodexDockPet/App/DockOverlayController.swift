@@ -51,9 +51,10 @@ final class DockOverlayController {
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            guard let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+            guard
+                let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
                     as? NSRunningApplication,
-                  application.bundleIdentifier == "com.openai.codex"
+                application.bundleIdentifier == "com.openai.codex"
             else { return }
             Task { @MainActor in self?.dismissNotification() }
         }
@@ -194,8 +195,9 @@ final class DockOverlayController {
 
     private func currentDockItemFrame() -> NSRect? {
         let trusted = AXIsProcessTrusted()
-        let locatedFrame = enhancedFeaturesEnabled && trusted
-            ? DockItemLocator.frame(for: appName)
+        let locatedFrame =
+            enhancedFeaturesEnabled && trusted
+            ? DockItemLocator.frame()
             : nil
         accessibilityStatusHandler?(trusted, locatedFrame != nil)
 
@@ -208,7 +210,8 @@ final class DockOverlayController {
     }
 
     private func hideEnhancedPresentationsImmediately(forceRestoreRenderer: Bool = false) {
-        let shouldRestoreRenderer = forceRestoreRenderer
+        let shouldRestoreRenderer =
+            forceRestoreRenderer
             || isHoverPresented
             || hoverExitWorkItem != nil
             || hoverPanel.isVisible
@@ -279,7 +282,8 @@ final class DockOverlayController {
         let targetHeight = min(dockFrame.height * hoverMultiplier, 220)
         let width = targetHeight * CGFloat(PetAtlas.cellWidth) / CGFloat(PetAtlas.cellHeight) + 24
         let height = targetHeight + 12
-        guard let screen = Self.screen(containing: NSPoint(x: dockFrame.midX, y: dockFrame.midY))
+        guard
+            let screen = Self.screen(containing: NSPoint(x: dockFrame.midX, y: dockFrame.midY))
                 ?? NSScreen.main
                 ?? NSScreen.screens.first
         else {
@@ -308,7 +312,8 @@ final class DockOverlayController {
             return
         }
 
-        let screen = Self.screen(containing: NSPoint(x: dockFrame.midX, y: dockFrame.midY))
+        let screen =
+            Self.screen(containing: NSPoint(x: dockFrame.midX, y: dockFrame.midY))
             ?? NSScreen.main
             ?? NSScreen.screens.first
         guard let screen else {
@@ -341,8 +346,9 @@ final class DockOverlayController {
             inside: screen.visibleFrame.insetBy(dx: 8, dy: 8)
         )
         if notificationPanel.isVisible,
-           !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-           !Self.approximatelyEqual(notificationPanel.frame, targetFrame) {
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+            !Self.approximatelyEqual(notificationPanel.frame, targetFrame)
+        {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.2
                 context.allowsImplicitAnimation = true
@@ -355,10 +361,8 @@ final class DockOverlayController {
     }
 
     private static func approximatelyEqual(_ lhs: NSRect, _ rhs: NSRect) -> Bool {
-        abs(lhs.minX - rhs.minX) < 0.5 &&
-            abs(lhs.minY - rhs.minY) < 0.5 &&
-            abs(lhs.width - rhs.width) < 0.5 &&
-            abs(lhs.height - rhs.height) < 0.5
+        abs(lhs.minX - rhs.minX) < 0.5 && abs(lhs.minY - rhs.minY) < 0.5 && abs(lhs.width - rhs.width) < 0.5
+            && abs(lhs.height - rhs.height) < 0.5
     }
 
     private enum DockEdge {
@@ -469,14 +473,14 @@ final class DockOverlayController {
 }
 
 private enum DockItemLocator {
-    static func frame(for title: String) -> NSRect? {
+    static func frame() -> NSRect? {
         guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else {
             return nil
         }
         let application = AXUIElementCreateApplication(dock.processIdentifier)
-        guard let element = findDockItem(in: application, matching: title, depth: 0),
-              let position = pointAttribute(kAXPositionAttribute, from: element),
-              let size = sizeAttribute(kAXSizeAttribute, from: element)
+        guard let element = findDockItem(in: application, depth: 0),
+            let position = pointAttribute(kAXPositionAttribute, from: element),
+            let size = sizeAttribute(kAXSizeAttribute, from: element)
         else { return nil }
         return convertFromAXCoordinates(position: position, size: size)
     }
@@ -505,7 +509,8 @@ private enum DockItemLocator {
                 _ = AXUIElementPerformAction(element, kAXCancelAction as CFString)
                 var canHide = DarwinBoolean(false)
                 if AXUIElementIsAttributeSettable(element, kAXHiddenAttribute as CFString, &canHide) == .success,
-                   canHide.boolValue {
+                    canHide.boolValue
+                {
                     _ = AXUIElementSetAttributeValue(
                         element,
                         kAXHiddenAttribute as CFString,
@@ -520,25 +525,16 @@ private enum DockItemLocator {
         }
     }
 
-    private static func findDockItem(in element: AXUIElement, matching title: String, depth: Int) -> AXUIElement? {
+    private static func findDockItem(in element: AXUIElement, depth: Int) -> AXUIElement? {
         guard depth < 8 else { return nil }
         if let itemURL = urlAttribute(from: element), matchesCurrentApplication(itemURL) {
-            return element
-        }
-        let candidates = [
-            stringAttribute(kAXTitleAttribute, from: element),
-            stringAttribute(kAXDescriptionAttribute, from: element),
-            stringAttribute(kAXHelpAttribute, from: element),
-            stringAttribute(kAXIdentifierAttribute, from: element),
-        ].compactMap { $0 }
-        if candidates.contains(where: { matches($0, title) }) {
             return element
         }
         guard let children = attribute(kAXChildrenAttribute, from: element) as? [AXUIElement] else {
             return nil
         }
         for child in children {
-            if let match = findDockItem(in: child, matching: title, depth: depth + 1) { return match }
+            if let match = findDockItem(in: child, depth: depth + 1) { return match }
         }
         return nil
     }

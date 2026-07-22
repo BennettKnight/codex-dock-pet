@@ -34,8 +34,15 @@ struct AboutSettingsView: View {
             GlassCard {
                 VStack(alignment: .leading, spacing: 14) {
                     privacyRow(symbol: "network.slash", title: "No network access")
-                    privacyRow(symbol: "text.badge.xmark", title: "Conversation text is ignored")
-                    privacyRow(symbol: "accessibility", title: "Accessibility only locates Dock Pet")
+                    privacyRow(symbol: "internaldrive", title: "Raw session bytes are processed locally")
+                    privacyRow(
+                        symbol: "text.badge.xmark",
+                        title: "Prompt, response, command, and reasoning fields are not extracted"
+                    )
+                    privacyRow(
+                        symbol: "accessibility",
+                        title: "Accessibility queries the Dock hierarchy for this app's item"
+                    )
                 }
             }
 

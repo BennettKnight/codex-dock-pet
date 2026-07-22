@@ -47,10 +47,10 @@ public struct ActivityReducer: Sendable {
             failureUntil = max(failureUntil, event.timestamp.addingTimeInterval(abortFailureDuration))
         case .toolFailed:
             failureUntil = max(failureUntil, event.timestamp.addingTimeInterval(toolFailureDuration))
-        case let .inputRequested(callID):
+        case .inputRequested(let callID):
             thread.isActive = true
             thread.pendingInputCallIDs.insert(callID)
-        case let .inputResolved(callID):
+        case .inputResolved(let callID):
             thread.pendingInputCallIDs.remove(callID)
         }
 

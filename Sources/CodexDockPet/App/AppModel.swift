@@ -102,12 +102,7 @@ final class AppModel: ObservableObject {
     }
 
     func refreshPets() {
-        let customPackages = loader.loadPackages()
-        let builtInPackages = loader.loadBundledPackages(resourceDirectories: codexResourceDirectories())
-        let archivedPackages = loader.loadAsarBundledPackages(archiveURLs: codexArchiveURLs())
-        var seenIDs = Set<String>()
-        packages = (customPackages + builtInPackages + archivedPackages)
-            .filter { seenIDs.insert($0.id).inserted }
+        packages = loader.loadPackages()
 
         let availableIDs = Set(packages.map(\.id))
         if let selectedPetID, availableIDs.contains(selectedPetID) {
@@ -134,10 +129,8 @@ final class AppModel: ObservableObject {
     private func syncPetSelectionFromCodex() {
         let globalStateURL = codexHomeURL.appendingPathComponent(".codex-global-state.json")
         let configURL = codexHomeURL.appendingPathComponent("config.toml")
-        let desktopID = (try? Data(contentsOf: globalStateURL))
-            .flatMap(CodexPetSelection.desktopAvatarID)
-        let tuiID = (try? String(contentsOf: configURL, encoding: .utf8))
-            .flatMap(CodexPetSelection.tuiPetID)
+        let desktopID = CodexPetSelection.desktopAvatarID(at: globalStateURL)
+        let tuiID = CodexPetSelection.tuiPetID(at: configURL)
         guard let id = desktopID ?? tuiID, id != followedPetID else { return }
 
         followedPetID = id
@@ -146,25 +139,6 @@ final class AppModel: ObservableObject {
         selectedPetID = id
         settings.selectedPetID = id
         renderer?.setPet(packages.first { $0.id == id })
-    }
-
-    private func codexResourceDirectories() -> [URL] {
-        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex") else {
-            return []
-        }
-        let resources = appURL.appendingPathComponent("Contents/Resources", isDirectory: true)
-        return [
-            resources.appendingPathComponent("app.asar.unpacked", isDirectory: true),
-            resources.appendingPathComponent("webview", isDirectory: true),
-            resources,
-        ]
-    }
-
-    private func codexArchiveURLs() -> [URL] {
-        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.openai.codex") else {
-            return []
-        }
-        return [appURL.appendingPathComponent("Contents/Resources/app.asar", isDirectory: false)]
     }
 
     func selectPet(id: String) {
@@ -219,9 +193,11 @@ final class AppModel: ObservableObject {
     }
 
     func openAccessibilitySettings() {
-        guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        ) else { return }
+        guard
+            let url = URL(
+                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+            )
+        else { return }
         NSWorkspace.shared.open(url)
     }
 
@@ -260,7 +236,8 @@ final class AppModel: ObservableObject {
     }
 
     func openPetsDirectory() {
-        let target = FileManager.default.fileExists(atPath: petsDirectoryURL.path)
+        let target =
+            FileManager.default.fileExists(atPath: petsDirectoryURL.path)
             ? petsDirectoryURL
             : codexHomeURL
         NSWorkspace.shared.open(target)

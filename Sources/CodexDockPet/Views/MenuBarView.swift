@@ -23,30 +23,39 @@ struct MenuBarView: View {
             }
         }
 
-        Toggle("Mirror Codex activity", isOn: Binding(
-            get: { model.liveSyncEnabled },
-            set: model.setLiveSyncEnabled
-        ))
-
-        Toggle("Dock hover & alerts", isOn: Binding(
-            get: { model.enhancedDockFeaturesEnabled },
-            set: model.setEnhancedDockFeaturesEnabled
-        ))
-
-        if model.enhancedDockFeaturesEnabled {
-            Toggle("Dock notifications", isOn: Binding(
-                get: { model.dockNotificationsEnabled },
-                set: model.setDockNotificationsEnabled
+        Toggle(
+            "Mirror Codex activity",
+            isOn: Binding(
+                get: { model.liveSyncEnabled },
+                set: model.setLiveSyncEnabled
             ))
+
+        Toggle(
+            "Dock hover & alerts",
+            isOn: Binding(
+                get: { model.enhancedDockFeaturesEnabled },
+                set: model.setEnhancedDockFeaturesEnabled
+            ))
+
+        if model.enhancedDockStatus == .connected {
+            Toggle(
+                "Dock notifications",
+                isOn: Binding(
+                    get: { model.dockNotificationsEnabled },
+                    set: model.setDockNotificationsEnabled
+                )
+            )
             .disabled(!model.liveSyncEnabled)
         }
 
-        if model.enhancedDockFeaturesEnabled, !model.enhancedHoverAuthorized {
+        if model.enhancedDockStatus == .needsPermission {
             Button {
                 openSettings()
             } label: {
-                Label("Finish Accessibility setup…", systemImage: "accessibility")
+                Label("Accessibility permission needed…", systemImage: "lock.fill")
             }
+        } else if model.enhancedDockStatus == .locating {
+            Label("Finding Dock item…", systemImage: "arrow.clockwise")
         }
 
         Divider()
@@ -54,7 +63,7 @@ struct MenuBarView: View {
         Button(action: openSettings) {
             Label("Open settings…", systemImage: "gearshape")
         }
-            .keyboardShortcut(",", modifiers: .command)
+        .keyboardShortcut(",", modifiers: .command)
 
         Button("Quit Codex Dock Pet") {
             NSApplication.shared.terminate(nil)

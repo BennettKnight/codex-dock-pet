@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 import XCTest
+
 @testable import CodexDockPetCore
 
 final class PetPackageLoaderTests: XCTestCase {
@@ -44,6 +45,118 @@ final class PetPackageLoaderTests: XCTestCase {
 
         XCTAssertThrowsError(try PetPackageLoader(codexHomeURL: temporaryDirectory).loadPackage(at: directory)) {
             XCTAssertEqual($0 as? PetPackageError, .unsafeSpritesheetPath)
+        }
+    }
+
+    func testRejectsAbsoluteSpritesheetPathEvenInsidePackage() throws {
+        let directory = try makePackage(id: "absolute", height: PetAtlas.v1Height, version: nil)
+        let manifest = PetManifest(
+            id: "absolute",
+            displayName: "Absolute",
+            spritesheetPath: directory.appendingPathComponent("spritesheet.png").path
+        )
+        try JSONEncoder().encode(manifest).write(to: directory.appendingPathComponent("pet.json"))
+
+        XCTAssertThrowsError(
+            try PetPackageLoader(codexHomeURL: temporaryDirectory).loadPackage(at: directory)
+        ) {
+            XCTAssertEqual($0 as? PetPackageError, .unsafeSpritesheetPath)
+        }
+    }
+
+    func testRejectsUnsupportedSpritesheetExtensionBeforeDecode() throws {
+        let directory = try makePackage(id: "unsupported-format", height: PetAtlas.v1Height, version: nil)
+        let original = directory.appendingPathComponent("spritesheet.png")
+        let renamed = directory.appendingPathComponent("spritesheet.gif")
+        try FileManager.default.moveItem(at: original, to: renamed)
+        let manifest = PetManifest(
+            id: "unsupported-format",
+            displayName: "Unsupported Format",
+            spritesheetPath: renamed.lastPathComponent
+        )
+        try JSONEncoder().encode(manifest).write(to: directory.appendingPathComponent("pet.json"))
+
+        XCTAssertThrowsError(
+            try PetPackageLoader(codexHomeURL: temporaryDirectory).loadPackage(at: directory)
+        ) {
+            XCTAssertEqual($0 as? PetPackageError, .unsupportedSpritesheetFormat)
+        }
+    }
+
+    func testAcceptsSupportedSpritesheetExtensionCaseInsensitively() throws {
+        let directory = try makePackage(id: "uppercase-png", height: PetAtlas.v1Height, version: nil)
+        let original = directory.appendingPathComponent("spritesheet.png")
+        let renamed = directory.appendingPathComponent("spritesheet.PNG")
+        try FileManager.default.moveItem(at: original, to: renamed)
+        let manifest = PetManifest(
+            id: "uppercase-png",
+            displayName: "Uppercase PNG",
+            spritesheetPath: renamed.lastPathComponent
+        )
+        try JSONEncoder().encode(manifest).write(to: directory.appendingPathComponent("pet.json"))
+
+        let package = try PetPackageLoader(codexHomeURL: temporaryDirectory).loadPackage(at: directory)
+        XCTAssertEqual(package.id, "uppercase-png")
+    }
+
+    func testRejectsGIFContentRenamedAsPNG() throws {
+        let directory = try makePackage(id: "renamed-gif", height: PetAtlas.v1Height, version: nil)
+        let spritesheet = directory.appendingPathComponent("spritesheet.png")
+        try FileManager.default.removeItem(at: spritesheet)
+        try writeTransparentImage(
+            width: PetAtlas.width,
+            height: PetAtlas.v1Height,
+            type: .gif,
+            to: spritesheet
+        )
+
+        XCTAssertThrowsError(
+            try PetPackageLoader(codexHomeURL: temporaryDirectory).loadPackage(at: directory)
+        ) {
+            XCTAssertEqual($0 as? PetPackageError, .unsupportedSpritesheetFormat)
+        }
+    }
+
+    func testRejectsPackageOutsideConfiguredPetsDirectory() throws {
+        let directory = try makePackage(id: "outside", height: PetAtlas.v1Height, version: nil)
+        let outsideDirectory = temporaryDirectory.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.moveItem(at: directory, to: outsideDirectory)
+
+        XCTAssertThrowsError(
+            try PetPackageLoader(codexHomeURL: temporaryDirectory).loadPackage(at: outsideDirectory)
+        ) {
+            XCTAssertEqual($0 as? PetPackageError, .unsafePackagePath)
+        }
+    }
+
+    func testRejectsSymlinkedPackageDirectory() throws {
+        let target = try makePackage(id: "target", height: PetAtlas.v1Height, version: nil)
+        let link =
+            temporaryDirectory
+            .appendingPathComponent("pets", isDirectory: true)
+            .appendingPathComponent("linked", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let loader = PetPackageLoader(codexHomeURL: temporaryDirectory)
+        XCTAssertThrowsError(try loader.loadPackage(at: link)) {
+            XCTAssertEqual($0 as? PetPackageError, .unsafePackagePath)
+        }
+        XCTAssertEqual(loader.loadPackages().map(\.id), ["target"])
+    }
+
+    func testRejectsSymlinkedPetsRoot() throws {
+        try makePackage(id: "linked-root", height: PetAtlas.v1Height, version: nil)
+        let pets = temporaryDirectory.appendingPathComponent("pets", isDirectory: true)
+        let target = temporaryDirectory.appendingPathComponent("pets-target", isDirectory: true)
+        try FileManager.default.moveItem(at: pets, to: target)
+        try FileManager.default.createSymbolicLink(at: pets, withDestinationURL: target)
+
+        let loader = PetPackageLoader(codexHomeURL: temporaryDirectory)
+        XCTAssertTrue(loader.loadPackages().isEmpty)
+        XCTAssertThrowsError(
+            try loader.loadPackage(at: pets.appendingPathComponent("linked-root", isDirectory: true))
+        ) {
+            XCTAssertEqual($0 as? PetPackageError, .unsafePackagePath)
         }
     }
 
@@ -105,46 +218,6 @@ final class PetPackageLoaderTests: XCTestCase {
         XCTAssertNil(package.loadSpritesheetData())
     }
 
-    func testMalformedAsarOffsetIsIgnoredWithoutOverflow() throws {
-        let archive = temporaryDirectory.appendingPathComponent("bad-offset.asar")
-        let json = try JSONSerialization.data(withJSONObject: [
-            "files": [
-                "bad-spritesheet.png": [
-                    "size": 1,
-                    "offset": String(UInt64.max),
-                ],
-            ],
-        ])
-        var prefix = Data(repeating: 0, count: 16)
-        prefix.writeUInt32LE(UInt32(json.count + 8), at: 4)
-        prefix.writeUInt32LE(UInt32(json.count), at: 12)
-        var contents = prefix
-        contents.append(json)
-        try contents.write(to: archive)
-
-        let packages = PetPackageLoader(codexHomeURL: temporaryDirectory)
-            .loadAsarBundledPackages(archiveURLs: [archive])
-        XCTAssertTrue(packages.isEmpty)
-    }
-
-    func testDiscoversCompatibleCodexBundledAtlasWithoutCopyingIt() throws {
-        let resources = temporaryDirectory.appendingPathComponent("CodexResources", isDirectory: true)
-        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
-        let atlas = resources.appendingPathComponent("codex-A1B2C3D4.png")
-        try writeTransparentPNG(width: PetAtlas.width, height: PetAtlas.v1Height, to: atlas)
-        try writeTransparentPNG(width: 32, height: 32, to: resources.appendingPathComponent("not-a-pet.png"))
-
-        let packages = PetPackageLoader(codexHomeURL: temporaryDirectory)
-            .loadBundledPackages(resourceDirectories: [resources])
-
-        XCTAssertEqual(packages.map(\.id), ["codex"])
-        XCTAssertEqual(packages.first?.origin, .codexBuiltIn)
-        XCTAssertEqual(
-            packages.first?.spritesheetURL.resolvingSymlinksInPath(),
-            atlas.resolvingSymlinksInPath()
-        )
-    }
-
     @discardableResult
     private func makePackage(
         id: String,
@@ -152,7 +225,8 @@ final class PetPackageLoaderTests: XCTestCase {
         height: Int,
         version: Int?
     ) throws -> URL {
-        let directory = temporaryDirectory
+        let directory =
+            temporaryDirectory
             .appendingPathComponent("pets", isDirectory: true)
             .appendingPathComponent(id, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -169,6 +243,10 @@ final class PetPackageLoaderTests: XCTestCase {
     }
 
     private func writeTransparentPNG(width: Int, height: Int, to url: URL) throws {
+        try writeTransparentImage(width: width, height: height, type: .png, to: url)
+    }
+
+    private func writeTransparentImage(width: Int, height: Int, type: UTType, to url: URL) throws {
         let colorSpace = CGColorSpaceCreateDeviceRGB()
         let context = try XCTUnwrap(
             CGContext(
@@ -182,7 +260,9 @@ final class PetPackageLoaderTests: XCTestCase {
             )
         )
         let image = try XCTUnwrap(context.makeImage())
-        let destination = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+        let destination = try XCTUnwrap(
+            CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil)
+        )
         CGImageDestinationAddImage(destination, image, nil)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
     }
@@ -191,13 +271,5 @@ final class PetPackageLoaderTests: XCTestCase {
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }
         try handle.truncate(atOffset: UInt64(PetPackageFileLimits.maximumSpritesheetBytes + 1))
-    }
-}
-
-private extension Data {
-    mutating func writeUInt32LE(_ value: UInt32, at index: Int) {
-        for byteOffset in 0..<4 {
-            self[index + byteOffset] = UInt8(truncatingIfNeeded: value >> UInt32(byteOffset * 8))
-        }
     }
 }

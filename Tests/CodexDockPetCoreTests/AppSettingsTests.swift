@@ -1,4 +1,5 @@
 import XCTest
+
 @testable import CodexDockPetCore
 
 final class AppSettingsTests: XCTestCase {
@@ -9,7 +10,7 @@ final class AppSettingsTests: XCTestCase {
 
         let settings = AppSettings(defaults: defaults)
         XCTAssertEqual(settings.petScale, 0.85, accuracy: 0.001)
-        XCTAssertTrue(settings.liveSyncEnabled)
+        XCTAssertFalse(settings.liveSyncEnabled)
         XCTAssertFalse(settings.enhancedDockFeaturesEnabled)
         XCTAssertTrue(settings.dockNotificationsEnabled)
         XCTAssertFalse(settings.completedFirstLaunch)
@@ -55,6 +56,18 @@ final class AppSettingsTests: XCTestCase {
         let settings = AppSettings(defaults: defaults)
 
         XCTAssertFalse(settings.enhancedDockFeaturesEnabled)
+    }
+
+    func testExplicitLiveSyncOptInIsPreserved() throws {
+        let suite = "CodexDockPetTests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: AppSettings.Key.completedFirstLaunch)
+        defaults.set(true, forKey: AppSettings.Key.liveSyncEnabled)
+
+        let settings = AppSettings(defaults: defaults)
+
+        XCTAssertTrue(settings.liveSyncEnabled)
     }
 
     func testScaleIsClamped() throws {

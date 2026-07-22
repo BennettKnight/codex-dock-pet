@@ -22,17 +22,13 @@ struct DockFeaturesSettingsView: View {
 
     @ViewBuilder
     private var featureControls: some View {
-        if !model.enhancedHoverAuthorized {
+        switch model.enhancedDockStatus {
+        case .locating:
+            locatingState
+        case .connected, .off:
+            featureToggles
+        case .needsPermission:
             permissionSetup
-        } else {
-            switch model.enhancedDockStatus {
-            case .locating:
-                locatingState
-            case .connected, .off:
-                featureToggles
-            case .needsPermission:
-                permissionSetup
-            }
         }
     }
 
@@ -74,20 +70,19 @@ struct DockFeaturesSettingsView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 SettingsControlLabel(
-                    symbol: "wand.and.stars",
-                    title: "Enhanced Dock",
-                    detail: "Accessibility lets this app find its own Dock tile. It cannot read prompts or control Codex."
+                    symbol: "accessibility",
+                    title: "Accessibility permission",
+                    detail: "Enhanced Dock queries the Dock hierarchy for this app's item. It does not inspect or control Codex."
                 )
                 Spacer(minLength: 12)
-                SettingsStatusBadge(title: "Off", symbol: "lock.fill", tint: .orange)
+                SettingsStatusBadge(title: "Permission needed", symbol: "lock.fill", tint: .orange)
             }
 
             HStack(spacing: 8) {
                 Button {
-                    model.setEnhancedDockFeaturesEnabled(true)
                     model.requestEnhancedHoverAccess()
                 } label: {
-                    Label("Enable enhanced Dock", systemImage: "accessibility")
+                    Label("Request access", systemImage: "accessibility")
                 }
                 .buttonStyle(.borderedProminent)
 
@@ -95,6 +90,11 @@ struct DockFeaturesSettingsView: View {
                     model.openAccessibilitySettings()
                 } label: {
                     Label("Open System Settings", systemImage: "gear")
+                }
+                .buttonStyle(.bordered)
+
+                Button("Turn off") {
+                    model.setEnhancedDockFeaturesEnabled(false)
                 }
                 .buttonStyle(.bordered)
             }
