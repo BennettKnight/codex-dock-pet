@@ -3,6 +3,7 @@ import Foundation
 enum OnboardingStep: Int, CaseIterable, Identifiable {
     case welcome
     case pet
+    case activity
     case dockFeatures
 
     var id: Int { rawValue }
@@ -11,6 +12,7 @@ enum OnboardingStep: Int, CaseIterable, Identifiable {
         switch self {
         case .welcome: "Welcome"
         case .pet: "Choose a pet"
+        case .activity: "Codex activity"
         case .dockFeatures: "Dock features"
         }
     }

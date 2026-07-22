@@ -15,19 +15,19 @@ struct AppLogoView: View {
 
     @ViewBuilder
     private var logoContent: some View {
-            if let image = Self.logoImage {
-                Image(nsImage: image)
-                    .resizable()
-                    .interpolation(.high)
-            } else {
-                ZStack {
-                    RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-                        .fill(Color.accentColor)
-                    Image(systemName: "pawprint.fill")
-                        .font(.system(size: size * 0.42, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
+        if let image = Self.logoImage {
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    .fill(Color.accentColor)
+                Image(systemName: "pawprint.fill")
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(.white)
             }
+        }
     }
 
     private static let logoImage: NSImage? = {

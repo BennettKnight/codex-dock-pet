@@ -69,6 +69,8 @@ struct OnboardingView: View {
             welcomeStep
         case .pet:
             petStep
+        case .activity:
+            activityStep
         case .dockFeatures:
             dockFeaturesStep
         }
@@ -162,19 +164,55 @@ struct OnboardingView: View {
         .padding(30)
     }
 
+    private var activityStep: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            onboardingTitle(
+                "Show task status",
+                symbol: "waveform.path.ecg"
+            )
+
+            GlassCard {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .top, spacing: 16) {
+                        SettingsControlLabel(
+                            symbol: "bolt.horizontal.circle.fill",
+                            title: "Mirror Codex activity",
+                            detail:
+                                "Processes raw session bytes on this Mac and extracts lifecycle fields only. Prompt and response fields are not stored or logged."
+                        )
+                        Spacer(minLength: 12)
+                        Toggle("Mirror Codex activity", isOn: liveSyncBinding)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    }
+
+                    Divider()
+
+                    HStack(spacing: 8) {
+                        activityType("Working", symbol: "sparkles", tint: .blue)
+                        activityType(
+                            "Needs input",
+                            symbol: "person.crop.circle.badge.questionmark",
+                            tint: .orange
+                        )
+                        activityType("Complete", symbol: "checkmark.circle.fill", tint: .green)
+                        activityType("Failed", symbol: "exclamationmark.triangle.fill", tint: .red)
+                    }
+                }
+            }
+        }
+        .padding(30)
+    }
+
     @ViewBuilder
     private var dockFeatureControls: some View {
-        if !model.enhancedHoverAuthorized {
+        switch model.enhancedDockStatus {
+        case .locating:
+            locatingDockSetup
+        case .connected, .off:
+            availableDockControls
+        case .needsPermission:
             accessibilitySetup
-        } else {
-            switch model.enhancedDockStatus {
-            case .locating:
-                locatingDockSetup
-            case .connected, .off:
-                availableDockControls
-            case .needsPermission:
-                accessibilitySetup
-            }
         }
     }
 
@@ -217,20 +255,19 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 12) {
                 SettingsControlLabel(
-                    symbol: "wand.and.stars",
-                    title: "Enhanced Dock",
-                    detail: "Accessibility finds only this app's Dock tile. It cannot read prompts or control Codex."
+                    symbol: "accessibility",
+                    title: "Accessibility permission",
+                    detail: "Enhanced Dock queries the Dock hierarchy for this app's item. It does not inspect or control Codex."
                 )
                 Spacer(minLength: 12)
-                SettingsStatusBadge(title: "Off", symbol: "lock.fill", tint: .orange)
+                SettingsStatusBadge(title: "Permission needed", symbol: "lock.fill", tint: .orange)
             }
 
             HStack(spacing: 8) {
                 Button {
-                    model.setEnhancedDockFeaturesEnabled(true)
                     model.requestEnhancedHoverAccess()
                 } label: {
-                    Label("Enable enhanced Dock", systemImage: "accessibility")
+                    Label("Request access", systemImage: "accessibility")
                 }
                 .buttonStyle(.borderedProminent)
 
@@ -238,6 +275,11 @@ struct OnboardingView: View {
                     model.openAccessibilitySettings()
                 } label: {
                     Label("Open System Settings", systemImage: "gear")
+                }
+                .buttonStyle(.bordered)
+
+                Button("Turn off") {
+                    model.setEnhancedDockFeaturesEnabled(false)
                 }
                 .buttonStyle(.bordered)
             }
@@ -372,6 +414,15 @@ struct OnboardingView: View {
             .background(.primary.opacity(0.055), in: Capsule())
     }
 
+    private func activityType(_ title: String, symbol: String, tint: Color) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(tint)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 9)
+            .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    }
+
     private func onboardingTitle(_ title: String, subtitle: String? = nil, symbol: String) -> some View {
         HStack(alignment: .top, spacing: 13) {
             Image(systemName: symbol)
@@ -402,6 +453,10 @@ struct OnboardingView: View {
 
     private var scaleBinding: Binding<Double> {
         Binding(get: { model.petScale }, set: model.setScale)
+    }
+
+    private var liveSyncBinding: Binding<Bool> {
+        Binding(get: { model.liveSyncEnabled }, set: model.setLiveSyncEnabled)
     }
 
     private var enhancedFeaturesBinding: Binding<Bool> {

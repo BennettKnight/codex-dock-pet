@@ -1,10 +1,13 @@
 import Foundation
 import XCTest
+
 @testable import CodexDockPetCore
 
 final class CodexEventParserTests: XCTestCase {
     func testParsesLifecycleEventsWithoutRetainingText() throws {
-        let line = Data(#"{"timestamp":"2026-07-21T20:00:00.000Z","type":"event_msg","payload":{"type":"task_started","private_prompt":"do not retain me"}}"#.utf8)
+        let line = Data(
+            #"{"timestamp":"2026-07-21T20:00:00.000Z","type":"event_msg","payload":{"type":"task_started","private_prompt":"do not retain me"}}"#
+                .utf8)
         let event = try XCTUnwrap(CodexEventParser.parse(line: line, threadID: "thread"))
 
         XCTAssertEqual(event.threadID, "thread")
@@ -13,7 +16,9 @@ final class CodexEventParserTests: XCTestCase {
     }
 
     func testParsesInputRequestAndResolution() throws {
-        let request = Data(#"{"type":"response_item","payload":{"type":"function_call","name":"request_user_input","call_id":"call-1","arguments":"secret"}}"#.utf8)
+        let request = Data(
+            #"{"type":"response_item","payload":{"type":"function_call","name":"request_user_input","call_id":"call-1","arguments":"secret"}}"#
+                .utf8)
         let output = Data(#"{"type":"response_item","payload":{"type":"function_call_output","call_id":"call-1","output":"secret"}}"#.utf8)
 
         XCTAssertEqual(

@@ -32,7 +32,7 @@ struct PetSettingsView: View {
                                 Text("No valid pets found").tag(String?.none)
                             } else {
                                 ForEach(model.packages) { pet in
-                                    Text(pet.origin == .codexBuiltIn ? "\(pet.displayName) · built-in" : pet.displayName)
+                                    Text(pet.displayName)
                                         .tag(Optional(pet.id))
                                 }
                             }

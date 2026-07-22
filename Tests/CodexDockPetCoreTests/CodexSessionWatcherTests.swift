@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+
 @testable import CodexDockPetCore
 
 final class CodexSessionWatcherTests: XCTestCase {
@@ -122,6 +123,32 @@ final class CodexSessionWatcherTests: XCTestCase {
         defer { watcher.stop() }
 
         wait(for: [didReadLink], timeout: 0.25)
+        XCTAssertEqual(watcher.cursorMetricsForTesting().fileCount, 0)
+    }
+
+    func testWatcherRejectsSymlinkedSessionsRoot() throws {
+        let sessions = temporaryDirectory.appendingPathComponent("sessions", isDirectory: true)
+        let target = temporaryDirectory.appendingPathComponent("sessions-target", isDirectory: true)
+        try FileManager.default.moveItem(at: sessions, to: target)
+        try FileManager.default.createSymbolicLink(at: sessions, withDestinationURL: target)
+
+        let file = target.appendingPathComponent("2026/07/21/thread.jsonl")
+        var event = Data(#"{"type":"event_msg","payload":{"type":"task_started"}}"#.utf8)
+        event.append(0x0A)
+        try event.write(to: file)
+
+        let didReadRoot = expectation(description: "symlinked sessions root is ignored")
+        didReadRoot.isInverted = true
+        let watcher = CodexSessionWatcher(
+            codexHomeURL: temporaryDirectory,
+            pollInterval: 0.02
+        ) { state in
+            if state == .running { didReadRoot.fulfill() }
+        }
+        watcher.start()
+        defer { watcher.stop() }
+
+        wait(for: [didReadRoot], timeout: 0.25)
         XCTAssertEqual(watcher.cursorMetricsForTesting().fileCount, 0)
     }
 

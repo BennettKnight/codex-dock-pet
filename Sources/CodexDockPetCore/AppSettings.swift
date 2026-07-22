@@ -27,7 +27,7 @@ public final class AppSettings {
 
         defaults.register(defaults: [
             Key.petScale: 0.85,
-            Key.liveSyncEnabled: true,
+            Key.liveSyncEnabled: false,
             Key.dockNotificationsEnabled: true,
             Key.completedFirstLaunch: false,
         ])

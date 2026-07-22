@@ -32,9 +32,9 @@ public final class CodexSessionWatcher {
         fileManager: FileManager = .default,
         handler: @escaping StateHandler
     ) {
-        sessionsDirectoryURL = codexHomeURL
+        sessionsDirectoryURL =
+            codexHomeURL
             .appendingPathComponent("sessions", isDirectory: true)
-            .resolvingSymlinksInPath()
             .standardizedFileURL
         self.maximumInitialReadBytes = maximumInitialReadBytes
         self.maximumReadBytesPerPoll = max(maximumReadBytesPerPoll, 1)
@@ -89,33 +89,42 @@ public final class CodexSessionWatcher {
     }
 
     private func discoverSessionFiles() -> [URL] {
-        guard let enumerator = fileManager.enumerator(
-            at: sessionsDirectoryURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
-        ) else { return [] }
+        guard let resolvedSessionsDirectoryURL = validatedSessionsDirectoryURL() else {
+            return []
+        }
+        guard
+            let enumerator = fileManager.enumerator(
+                at: resolvedSessionsDirectoryURL,
+                includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
+                options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            )
+        else { return [] }
 
         var files: [URL] = []
         for case let url as URL in enumerator where url.pathExtension == "jsonl" {
             guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-                  values.isRegularFile == true,
-                  values.isSymbolicLink != true
+                values.isRegularFile == true,
+                values.isSymbolicLink != true
             else { continue }
 
             let resolvedURL = url.resolvingSymlinksInPath().standardizedFileURL
-            guard Self.contains(resolvedURL, inside: sessionsDirectoryURL) else { continue }
+            guard Self.contains(resolvedURL, inside: resolvedSessionsDirectoryURL) else { continue }
             files.append(resolvedURL)
         }
         return files.sorted { $0.path < $1.path }
     }
 
     private func readNewData(from fileURL: URL) {
+        guard let resolvedSessionsDirectoryURL = validatedSessionsDirectoryURL() else {
+            cursors.removeValue(forKey: fileURL)
+            return
+        }
         let resolvedURL = fileURL.resolvingSymlinksInPath().standardizedFileURL
         guard resolvedURL == fileURL.standardizedFileURL,
-              Self.contains(resolvedURL, inside: sessionsDirectoryURL),
-              let attributes = try? fileManager.attributesOfItem(atPath: fileURL.path),
-              attributes[.type] as? FileAttributeType == .typeRegular,
-              let sizeNumber = attributes[.size] as? NSNumber
+            Self.contains(resolvedURL, inside: resolvedSessionsDirectoryURL),
+            let attributes = try? fileManager.attributesOfItem(atPath: fileURL.path),
+            attributes[.type] as? FileAttributeType == .typeRegular,
+            let sizeNumber = attributes[.size] as? NSNumber
         else {
             cursors.removeValue(forKey: fileURL)
             return
@@ -175,8 +184,8 @@ public final class CodexSessionWatcher {
                 continue
             }
             guard !line.isEmpty,
-                  line.count <= maximumBufferedLineBytes,
-                  let event = CodexEventParser.parse(line: line, threadID: threadID)
+                line.count <= maximumBufferedLineBytes,
+                let event = CodexEventParser.parse(line: line, threadID: threadID)
             else { continue }
             reducer.ingest(event)
         }
@@ -196,6 +205,17 @@ public final class CodexSessionWatcher {
             cursor.buffer.removeAll(keepingCapacity: false)
             cursor.discardLeadingPartialLine = true
         }
+    }
+
+    private func validatedSessionsDirectoryURL() -> URL? {
+        guard
+            let values = try? sessionsDirectoryURL.resourceValues(
+                forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+            ),
+            values.isDirectory == true,
+            values.isSymbolicLink != true
+        else { return nil }
+        return sessionsDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
     }
 
     private static func contains(_ candidate: URL, inside directory: URL) -> Bool {
