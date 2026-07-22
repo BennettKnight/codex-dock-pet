@@ -9,7 +9,7 @@ The app is local-only: it has no networking, analytics, remote telemetry, accoun
 
 ![Codex Dock Pet: a local animated pet for the macOS Dock](docs/images/social-preview.png)
 
-_Preview art is project-owned and contains no Codex task content, account data, or Codex pet artwork._
+_Illustrative custom-pet mockup. The project ships without Codex pet artwork or bundled custom pets._
 
 ## What it does
 
