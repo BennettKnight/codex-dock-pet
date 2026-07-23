@@ -6,7 +6,7 @@ This project is a source-only preview with no binary releases. Security fixes ta
 
 ## Report a vulnerability
 
-Please report vulnerabilities privately through [GitHub's private vulnerability reporting flow](https://github.com/BennettKnight/codex-dock-pet/security/advisories/new). If that flow is unavailable, email [ben@hellogumbo.com](mailto:ben@hellogumbo.com) with the subject `Codex Dock Pet security`.
+Please report vulnerabilities privately through [GitHub's private vulnerability reporting flow](https://github.com/BennettKnight/codex-dock-pet/security/advisories/new). Do not disclose unpatched vulnerabilities in a public issue.
 
 Include:
 
